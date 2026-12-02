@@ -9,6 +9,8 @@ compatibility_date = "2025-09-01"
 [vars]
 DISCORD_CLIENT_ID = "1577525890458452108"
 GUILD_ID = "1346736934323617883"
+# Discord user ids allowed to delete anyone's map pins (comma-separated)
+ADMIN_IDS = "756341181545185360"
 
 [[d1_databases]]
 binding = "DB"

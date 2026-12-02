@@ -37,6 +37,10 @@ a { color: var(--orange); }
 h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: clamp(1.35rem, 3.4vw, 1.9rem); line-height: 1;
   background: var(--sunset); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .sub { margin: 4px 0 0; color: var(--muted); font-size: .85rem; }
+.tabs { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; }
+.tabs a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: .85rem; padding: 6px 14px; border-radius: 999px; }
+.tabs a[aria-current="page"] { background: var(--surface-2); color: var(--fg); }
+.tabs a:hover { color: var(--fg); }
 .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .pill { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; font-weight: 600; font-size: .85rem;
   padding: 8px 12px; border-radius: 999px; white-space: nowrap; border: 0; cursor: pointer; font-family: inherit; }
@@ -113,6 +117,7 @@ footer { color: var(--muted); font-size: .75rem; text-align: center; padding: 0 
         <h1>GTA Crew Tracker</h1>
         <p class="sub">Daisy's House crew progress across Leonida.</p>
       </div>
+      <nav class="tabs" aria-label="Pages"><a href="/" aria-current="page">Tracker</a><a href="/map">Map</a></nav>
       <div class="actions">
         <span class="me-chip" id="meChip" hidden><img id="meAvatar" alt=""><span id="meName"></span></span>
         <button class="pill ghost" id="logoutBtn" type="button" hidden>Log out</button>
@@ -146,6 +151,7 @@ footer { color: var(--muted); font-size: .75rem; text-align: center; padding: 0 
 </main>
 <footer>Category totals from the GTABase GTA 6 map. Progress is saved for the whole crew.</footer>
 
+<script src="categories.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

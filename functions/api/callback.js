@@ -3,9 +3,11 @@
 // check they're in Daisy's House, then set our own signed session cookie.
 import { getCookie, makeSession, cookieHeader } from '../../lib/session.js';
 
-const back = (origin, error, extraCookies = []) => {
-  const headers = new Headers({ Location: error ? `${origin}/?error=${error}` : `${origin}/` });
+const back = (origin, error, extraCookies = [], next = '/') => {
+  const path = /^\/[A-Za-z0-9._\-\/]*$/.test(next) && !next.startsWith('//') ? next : '/';
+  const headers = new Headers({ Location: error ? `${origin}${path}?error=${error}` : `${origin}${path}` });
   headers.append('Set-Cookie', cookieHeader('oauth_state', '', 0));
+  headers.append('Set-Cookie', cookieHeader('login_next', '', 0));
   for (const c of extraCookies) headers.append('Set-Cookie', c);
   return new Response(null, { status: 302, headers });
 };
@@ -55,5 +57,5 @@ export async function onRequestGet({ request, env }) {
      ON CONFLICT(id) DO UPDATE SET name = excluded.name, avatar = excluded.avatar`
   ).bind(user.id, user.name, user.avatar, Date.now()).run();
 
-  return back(origin, null, [await makeSession(env, user)]);
+  return back(origin, null, [await makeSession(env, user)], getCookie(request, 'login_next') || '/');
 }

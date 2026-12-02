@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GTA Crew Map · Daisy's House</title>
+<meta name="description" content="The Daisy's House crew's own GTA 6 map, with pins the crew adds as they play.">
+<meta name="theme-color" content="#120d1f">
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+:root {
+  --bg: #120d1f; --surface: #1b1430; --surface-2: #241b3d; --line: #33284f;
+  --fg: #f5eefe; --muted: #a99bc9; --pink: #ff4fa3; --orange: #ffad4d; --teal: #3fe0cf; --danger: #ff6b6b; --discord: #5865f2;
+  --sunset: linear-gradient(90deg, #ff4fa3 0%, #ff7a6b 55%, #ffad4d 100%);
+  --font-display: "Bungee", "Impact", "Arial Black", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.4; display: flex; flex-direction: column; }
+[hidden] { display: none !important; }
+a { color: var(--orange); }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 10px max(20px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.4rem; line-height: 1;
+  background: var(--sunset); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tabs { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; }
+.tabs a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: .85rem; padding: 6px 14px; border-radius: 999px; }
+.tabs a[aria-current="page"] { background: var(--surface-2); color: var(--fg); }
+.tabs a:hover { color: var(--fg); }
+.actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; font-weight: 600; font-size: .85rem; padding: 8px 12px; border-radius: 999px; white-space: nowrap; border: 0; cursor: pointer; font-family: inherit; }
+.pill.map { color: var(--bg); background: var(--sunset); }
+.me-chip { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); }
+.me-chip img { width: 24px; height: 24px; border-radius: 50%; }
+
+.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px minmax(0, 1fr); }
+aside { border-right: 1px solid var(--line); overflow-y: auto; padding: 14px 14px 24px; display: grid; gap: 14px; align-content: start; }
+#map { height: 100%; width: 100%; background: #2a8db5; }
+
+.search { position: relative; }
+.search input { width: 100%; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font: inherit; }
+.search input::placeholder { color: var(--muted); }
+.results { position: absolute; z-index: 1000; left: 0; right: 0; top: 100%; margin-top: 4px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.results button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--fg); padding: 8px 10px; font: inherit; font-size: .85rem; cursor: pointer; border-top: 1px solid var(--line); }
+.results button:first-child { border-top: 0; }
+.results button:hover, .results button:focus-visible { background: var(--line); }
+
+.addbtn { width: 100%; justify-content: center; font-size: .95rem; padding: 11px; background: var(--sunset); color: var(--bg); }
+.addbtn.on { background: var(--teal); }
+.hint { margin: -6px 0 0; color: var(--teal); font-size: .8rem; text-align: center; }
+.toggles { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); cursor: pointer; user-select: none; }
+.toggle input { accent-color: var(--pink); width: 16px; height: 16px; }
+.stats { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stats b { color: var(--fg); }
+.status { font-size: .8rem; color: var(--muted); min-height: 1.1em; }
+.status.err { color: var(--danger); } .status.ok { color: var(--teal); }
+
+.cat-head { display: flex; justify-content: space-between; align-items: center; }
+.cat-head h2 { margin: 0; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.linkbtn { background: none; border: 0; color: var(--orange); font: inherit; font-size: .78rem; cursor: pointer; padding: 2px 4px; }
+details.group { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+details.group + details.group { margin-top: 6px; }
+details.group summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; font-weight: 600; font-size: .85rem; }
+details.group summary::-webkit-details-marker { display: none; }
+details.group summary .dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+details.group summary .n { margin-left: auto; color: var(--muted); font-weight: 500; font-size: .78rem; font-variant-numeric: tabular-nums; }
+details.group summary input { accent-color: var(--pink); }
+.cats { padding: 2px 10px 8px 28px; display: grid; gap: 3px; }
+.cats label { display: flex; align-items: center; gap: 6px; font-size: .82rem; color: var(--fg); cursor: pointer; }
+.cats label input { accent-color: var(--pink); }
+.cats label .n { margin-left: auto; color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.cats label.empty { color: var(--muted); }
+.credit { font-size: .72rem; color: var(--muted); }
+
+/* Leaflet in our colours */
+.leaflet-container { font-family: var(--font-body); }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--surface-2); color: var(--fg); border: 1px solid var(--line); }
+.leaflet-popup-content { margin: 12px 14px; min-width: 220px; }
+.leaflet-container a.leaflet-popup-close-button { color: var(--muted); }
+.leaflet-control-attribution { background: rgba(18,13,31,.75) !important; color: var(--muted) !important; }
+.leaflet-control-attribution a { color: var(--orange) !important; }
+.leaflet-bar a { background: var(--surface-2); color: var(--fg); border-color: var(--line); }
+.leaflet-bar a:hover { background: var(--line); color: var(--fg); }
+.adding .leaflet-container { cursor: crosshair; }
+.coords { background: rgba(18,13,31,.75); color: var(--muted); padding: 2px 8px; border-radius: 6px; font-size: .75rem; font-variant-numeric: tabular-nums; }
+
+.pop h3 { margin: 0 0 2px; font-size: .95rem; }
+.pop .grp { color: var(--muted); font-size: .75rem; }
+.pop .note { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pop .meta { color: var(--muted); font-size: .75rem; }
+.pop .row { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.pop button { font: inherit; font-size: .8rem; font-weight: 600; border-radius: 6px; padding: 6px 10px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.pop button.primary { background: var(--teal); color: var(--bg); border-color: var(--teal); }
+.pop button.danger { color: var(--danger); }
+.pop select, .pop input[type=text] { width: 100%; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; font: inherit; font-size: .85rem; margin-top: 6px; }
+.pop label { display: block; font-size: .75rem; color: var(--muted); margin-top: 8px; }
+
+.gate { position: absolute; inset: 0; z-index: 2000; display: grid; place-items: center; background: rgba(18,13,31,.82); }
+.gate .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 28px; max-width: 420px; text-align: center; display: grid; gap: 12px; justify-items: center; }
+.gate h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; }
+.gate p { margin: 0; color: var(--muted); }
+.pill.discord { background: var(--discord); color: #fff; font-size: 1rem; padding: 12px 18px; }
+.mapwrap { position: relative; min-height: 0; }
+
+@media (max-width: 760px) {
+  .layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 38vh; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+    <h1>GTA Crew Map</h1>
+    <nav class="tabs" aria-label="Pages"><a href="/">Tracker</a><a href="/map" aria-current="page">Map</a></nav>
+  </div>
+  <div class="actions">
+    <span class="me-chip" id="meChip" hidden><img id="meAvatar" alt=""><span id="meName"></span></span>
+    <a class="pill map" href="https://www.gtabase.com/gta-6/map/" target="_blank" rel="noopener">GTABase map ↗</a>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="search">
+      <input id="placeSearch" type="search" placeholder="Search places (e.g. Lombank, Port Gellhorn)" aria-label="Search places" autocomplete="off">
+      <div class="results" id="placeResults" hidden></div>
+    </div>
+    <button class="pill addbtn" id="addBtn" type="button">＋ Add a pin</button>
+    <p class="hint" id="addHint" hidden>Click the map where it is. Click "Done adding" when you're finished.</p>
+    <div class="toggles">
+      <label class="toggle"><input type="checkbox" id="hideFound"> Hide what I found</label>
+      <label class="toggle"><input type="checkbox" id="onlyMine"> Only my pins</label>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+    <div>
+      <div class="cat-head"><h2>Categories</h2><span><button class="linkbtn" id="showAll" type="button">Show all</button><button class="linkbtn" id="hideAll" type="button">Hide all</button></span></div>
+      <div id="catList"></div>
+    </div>
+    <p class="credit">Map tiles and place search: <a href="https://gtadb.org" target="_blank" rel="noopener">gtadb.org</a>. Pins are added by the Daisy's House crew.</p>
+  </aside>
+  <div class="mapwrap">
+    <div id="map"></div>
+    <div class="gate" id="gate" hidden>
+      <div class="card">
+        <h2 id="gateTitle">Log in to see the crew map</h2>
+        <p id="gateText">Sign in with the Discord account you use in Daisy's House.</p>
+        <a class="pill discord" id="loginBtn" href="/api/login?next=/map">Log in with Discord</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="categories.js"></script>
+<script src="map.js"></script>
+</body>
+</html>
