@@ -21,8 +21,15 @@ export async function onRequestGet({ request, params, waitUntil }) {
   const upstream = `https://api.gtadb.org/staticmap?gta=6&x=${cx.toFixed(2)}&y=${cy.toFixed(2)}&w=256&h=256&scale=${scale}`;
 
   const res = await fetch(upstream, { headers: { 'User-Agent': 'daisy-crew-tracker (fan crew map; tiles cached)' } });
+  // Outside the area gtadb has mapped it answers 400 "out of bounds": that's open sea, so we
+  // send "no tile" (cached for a day) and the page's sea-coloured background shows through.
+  if (res.status === 400) {
+    const none = new Response('No tile here', { status: 404, headers: { 'Cache-Control': 'public, max-age=86400' } });
+    waitUntil(cache.put(cacheKey, none.clone()));
+    return none;
+  }
   if (!res.ok || !(res.headers.get('Content-Type') || '').startsWith('image/')) {
-    return new Response('Tile unavailable', { status: 502, headers: { 'Cache-Control': 'no-store' } });
+    return new Response('Tile unavailable', { status: 502, headers: { 'Cache-Control': 'no-store', 'X-Upstream-Status': String(res.status), 'X-Upstream-Type': res.headers.get('Content-Type') || '' } });
   }
   const out = new Response(res.body, {
     headers: {

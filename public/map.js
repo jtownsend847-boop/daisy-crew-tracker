@@ -43,6 +43,43 @@
   const coords = new Coords().addTo(map);
   map.on("mousemove", e => { coords._d.textContent = `x ${Math.round(e.latlng.lng)}  y ${Math.round(e.latlng.lat)}`; });
 
+  // ---------- place labels (counties, cities, neighbourhoods) ----------
+  // Built by scripts/build-places.mjs from gtadb.org's geocoder. Which ones show depends on zoom.
+  map.createPane("labels");
+  map.getPane("labels").style.zIndex = 350; // above the map, under the pins
+  map.getPane("labels").style.pointerEvents = "none";
+  const LABEL_TIERS = [
+    { key: "counties", cls: "lbl-county", min: 0, max: 4 },
+    { key: "cities", cls: "lbl-city", min: 2.5, max: 99 },
+    { key: "areas", cls: "lbl-area", min: 4.5, max: 99 },
+  ];
+  const labelLayers = LABEL_TIERS.map(() => L.layerGroup());
+  let showLabels = localStorage.getItem("map.labels") !== "off";
+  function syncLabels() {
+    const z = map.getZoom();
+    LABEL_TIERS.forEach((t, i) => {
+      const on = showLabels && z >= t.min && z <= t.max;
+      if (on && !map.hasLayer(labelLayers[i])) labelLayers[i].addTo(map);
+      if (!on && map.hasLayer(labelLayers[i])) labelLayers[i].remove();
+    });
+  }
+  async function loadLabels() {
+    try {
+      const places = await (await fetch("/places.json")).json();
+      LABEL_TIERS.forEach((t, i) => {
+        for (const p of places[t.key] || []) {
+          const span = document.createElement("span"); span.textContent = p.name;
+          L.marker([p.y, p.x], {
+            pane: "labels", interactive: false, keyboard: false,
+            icon: L.divIcon({ className: "place-label " + t.cls, html: span.outerHTML, iconSize: null }),
+          }).addTo(labelLayers[i]);
+        }
+      });
+      syncLabels();
+    } catch (_) { /* labels are a nice-to-have */ }
+  }
+  map.on("zoomend", syncLabels);
+
   const pinLayer = L.layerGroup().addTo(map);
   const markers = new Map(); // pin id -> marker
 
@@ -291,6 +328,9 @@
   // ---------- boot ----------
   async function boot() {
     buildCategoryList();
+    loadLabels();
+    $("showLabels").checked = showLabels;
+    $("showLabels").addEventListener("change", e => { showLabels = e.target.checked; localStorage.setItem("map.labels", showLabels ? "on" : "off"); syncLabels(); });
     $("addBtn").addEventListener("click", () => setAdding(!state.adding));
     $("hideFound").addEventListener("change", e => { state.hideFound = e.target.checked; renderPins(); });
     $("onlyMine").addEventListener("change", e => { state.onlyMine = e.target.checked; renderPins(); });
