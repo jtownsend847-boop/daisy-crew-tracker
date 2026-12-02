@@ -1,0 +1,16 @@
+# Cloudflare Pages project: static site in public/, API in functions/, data in D1.
+name = "daisy-crew-tracker"
+pages_build_output_dir = "public"
+compatibility_date = "2025-09-01"
+
+# Public identifiers (not secrets). Secrets are set separately:
+#   DISCORD_CLIENT_SECRET  (from the Discord Developer Portal)
+#   SESSION_SECRET         (random, signs login cookies)
+[vars]
+DISCORD_CLIENT_ID = "1577525890458452108"
+GUILD_ID = "1346736934323617883"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "daisy-crew-tracker"
+database_id = "efaa518c-9547-4a66-8d7d-c67fd8a2b13b"

@@ -1,9 +1,6 @@
-// GTA Crew Tracker: Discord login + Google Sheets (via Apps Script) storage.
+// GTA Crew Tracker: Discord login + Cloudflare D1 storage (via the /api Pages Functions).
 (() => {
-  const CFG = window.TRACKER_CONFIG || {};
-  const REDIRECT_URI = location.origin + location.pathname;
-  const TOKEN_KEY = "crewTracker.token";
-  const STATE_KEY = "crewTracker.oauthState";
+  const MAP_URL = "https://www.gtabase.com/gta-6/map/";
 
   // Category totals from the GTABase GTA 6 interactive map (found-able categories), December 2026.
   const GROUPS = [
@@ -26,60 +23,30 @@
   const GRAND = CATS.reduce((a, c) => a + c.total, 0);
 
   const $ = id => document.getElementById(id);
-  const state = { token: null, me: null, mine: {}, players: [], search: "", hideDone: false, startedOnly: false };
+  const state = { me: null, mine: {}, players: [], search: "", hideDone: false, startedOnly: false };
   const clamp = (c, n) => Math.max(0, Math.min(c.total, Math.floor(Number(n) || 0)));
   const found = counts => CATS.reduce((a, c) => a + clamp(c, counts?.[c.id] || 0), 0);
   const pct = (n, d) => (d ? Math.round((n / d) * 1000) / 10 : 0);
   function setStatus(text, kind) { const s = $("status"); s.textContent = text || ""; s.className = "status" + (kind ? " " + kind : ""); }
 
-  $("mapLink").href = CFG.MAP_URL || "https://www.gtabase.com/gta-6/map/";
+  $("mapLink").href = MAP_URL;
 
-  // ---------- Discord login (OAuth2 implicit grant) ----------
-  function login() {
-    const st = crypto.getRandomValues(new Uint32Array(4)).join("-");
-    sessionStorage.setItem(STATE_KEY, st);
-    const u = new URL("https://discord.com/oauth2/authorize");
-    u.searchParams.set("client_id", CFG.DISCORD_CLIENT_ID);
-    u.searchParams.set("response_type", "token");
-    u.searchParams.set("redirect_uri", REDIRECT_URI);
-    u.searchParams.set("scope", "identify guilds");
-    u.searchParams.set("state", st);
-    location.assign(u.toString());
-  }
-  function logout() {
-    localStorage.removeItem(TOKEN_KEY);
-    state.token = null; state.me = null;
+  // ---------- Discord login (handled server-side by /api/login and /api/callback) ----------
+  function login() { location.assign("/api/login"); }
+  async function logout() {
+    try { await fetch("/api/logout", { method: "POST", credentials: "same-origin" }); } catch (_) {}
+    state.me = null;
     showGate("Logged out", "Log back in with Discord to keep tracking.");
   }
-  function readTokenFromUrl() {
-    if (!location.hash.includes("access_token")) return null;
-    const p = new URLSearchParams(location.hash.slice(1));
-    history.replaceState(null, "", location.pathname + location.search);
-    const expected = sessionStorage.getItem(STATE_KEY);
-    sessionStorage.removeItem(STATE_KEY);
-    if (!expected || p.get("state") !== expected) return null;
-    const token = p.get("access_token");
-    const expiresIn = Number(p.get("expires_in")) || 3600;
-    if (!token) return null;
-    const saved = { token, exp: Date.now() + (expiresIn - 60) * 1000 };
-    try { localStorage.setItem(TOKEN_KEY, JSON.stringify(saved)); } catch (_) {}
-    return token;
-  }
-  function savedToken() {
-    try {
-      const s = JSON.parse(localStorage.getItem(TOKEN_KEY) || "null");
-      if (s && s.token && s.exp > Date.now()) return s.token;
-    } catch (_) {}
-    return null;
-  }
 
-  // ---------- API (Google Apps Script) ----------
-  async function api(action, extra) {
-    if (!CFG.API_URL) throw { code: "not_configured" };
-    // text/plain body keeps this a "simple" request, so the browser doesn't need a CORS preflight.
-    const res = await fetch(CFG.API_URL, { method: "POST", body: JSON.stringify({ action, token: state.token, ...extra }) });
+  // ---------- API (Cloudflare Pages Functions, same site) ----------
+  async function api(path, body) {
+    const opts = body
+      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" }
+      : { credentials: "same-origin" };
+    const res = await fetch(path, opts);
     const data = await res.json().catch(() => ({ ok: false, error: "bad_response" }));
-    if (!data.ok) throw { code: data.error || "unknown", message: data.message };
+    if (!data.ok) throw { code: data.error || "unknown" };
     return data;
   }
 
@@ -195,7 +162,7 @@
     const counts = {};
     for (const c of CATS) { const v = clamp(c, state.mine[c.id] || 0); if (v) counts[c.id] = v; }
     try {
-      const data = await api("save", { counts });
+      const data = await api("/api/save", { counts });
       applyPlayers(data.players, false);
       setStatus("Saved", "ok");
     } catch (e) {
@@ -220,9 +187,7 @@
 
   function handleError(e, duringSave) {
     const code = e?.code;
-    if (code === "not_signed_in") { localStorage.removeItem(TOKEN_KEY); showGate("Your login expired", "Log in with Discord again to keep tracking."); return; }
-    if (code === "not_member") { localStorage.removeItem(TOKEN_KEY); showGate("This tracker is for Daisy's House", "Your Discord account isn't in the Daisy's House server. Join the server, then log in again.", "Try again"); return; }
-    if (code === "not_configured") { showGate("Almost ready", "The tracker's storage isn't connected yet. Check back soon.", ""); return; }
+    if (code === "not_signed_in") { showGate("Log in to track your progress", "Sign in with the Discord account you use in Daisy's House. We only see your name and avatar, and check that you're in the server."); return; }
     setStatus(duringSave ? "Couldn't save just now. Your changes are still on screen; make another change to retry." : "Couldn't load crew progress. Refresh to try again.", "err");
   }
 
@@ -246,12 +211,21 @@
   // ---------- boot ----------
   async function boot() {
     buildGroups(); wire();
-    if (/error=access_denied/.test(location.hash)) { history.replaceState(null, "", location.pathname); }
-    state.token = readTokenFromUrl() || savedToken();
-    if (!state.token) { showGate("Log in to track your progress", "Sign in with the Discord account you use in Daisy's House. We only see your name and avatar, and check that you're in the server."); return; }
+    const err = new URLSearchParams(location.search).get("error");
+    if (err) {
+      history.replaceState(null, "", location.pathname);
+      const msgs = {
+        not_member: ["This tracker is for Daisy's House", "Your Discord account isn't in the Daisy's House server. Join the server, then log in again.", "Try again"],
+        cancelled: ["Login cancelled", "No problem. Log in with Discord whenever you're ready."],
+        not_configured: ["Almost ready", "The tracker's Discord login isn't finished being set up. Check back soon.", ""],
+      };
+      const [t, x, b] = msgs[err] || ["Login didn't work", "Something went wrong talking to Discord. Try logging in again."];
+      showGate(t, x, b);
+      return;
+    }
     setStatus("Loading crew progress…");
     try {
-      const data = await api("load");
+      const data = await api("/api/state");
       state.me = data.me;
       showApp();
       applyPlayers(data.players, true);
@@ -259,7 +233,7 @@
       // Refresh the crew strip every minute while the page is open.
       setInterval(async () => {
         if (saving || dirty || document.hidden) return;
-        try { const d = await api("load"); applyPlayers(d.players, false); } catch (_) {}
+        try { const d = await api("/api/state"); applyPlayers(d.players, false); } catch (_) {}
       }, 60000);
     } catch (e) { handleError(e, false); }
   }
