@@ -29,14 +29,28 @@
   }
 
   // ---------- map ----------
-  const map = L.map("map", { crs, minZoom: 1, maxZoom: 9, zoomSnap: 0.5, preferCanvas: true, attributionControl: true, maxBounds: [[MAX_Y - WORLD, MIN_X], [MAX_Y, MIN_X + WORLD]], maxBoundsViscosity: 0.8 });
+  const map = L.map("map", { crs, minZoom: 1, maxZoom: 9, zoomSnap: 1, zoomDelta: 1, wheelPxPerZoomLevel: 90, preferCanvas: true, attributionControl: true, maxBounds: [[MAX_Y - WORLD, MIN_X], [MAX_Y, MIN_X + WORLD]], maxBoundsViscosity: 0.8 });
   map.attributionControl.setPrefix(false);
-  L.tileLayer("/api/tile/{z}/{x}/{y}", {
+  L.tileLayer("/api/tile/{z}/{x}/{y}?v=3", {
     tileSize: 256, minZoom: 1, maxNativeZoom: 7, maxZoom: 9, noWrap: true,
     bounds: [[MAX_Y - WORLD, MIN_X], [MAX_Y, MIN_X + WORLD]],
     attribution: 'Map: <a href="https://gtadb.org" target="_blank" rel="noopener">gtadb.org</a> · Pins: Daisy\'s House crew',
   }).addTo(map);
   map.fitBounds(LAND);
+
+  // Keep the map on whole pixels. If the header ends up e.g. 60.03px tall, every tile row
+  // sits 0.03px off and the browser draws a faint seam along the top of each row.
+  function snapToPixels() {
+    const el = $("map");
+    el.style.marginTop = el.style.marginLeft = "0px";
+    const r = el.getBoundingClientRect();
+    el.style.marginTop = (Math.round(r.top) - r.top) + "px";
+    el.style.marginLeft = (Math.round(r.left) - r.left) + "px";
+  }
+  snapToPixels();
+  new ResizeObserver(snapToPixels).observe(document.querySelector("header"));
+  window.addEventListener("resize", snapToPixels);
+  document.fonts?.ready.then(snapToPixels);
 
   // Live coordinates in the corner (handy for sharing spots in Discord).
   const Coords = L.Control.extend({ options: { position: "bottomleft" }, onAdd() { const d = L.DomUtil.create("div", "coords"); d.textContent = "x —  y —"; this._d = d; return d; } });
@@ -49,9 +63,9 @@
   map.getPane("labels").style.zIndex = 350; // above the map, under the pins
   map.getPane("labels").style.pointerEvents = "none";
   const LABEL_TIERS = [
-    { key: "counties", cls: "lbl-county", min: 0, max: 4 },
-    { key: "cities", cls: "lbl-city", min: 2.5, max: 99 },
-    { key: "areas", cls: "lbl-area", min: 4.5, max: 99 },
+    { key: "counties", cls: "lbl-county", min: 0, max: 3 },
+    { key: "cities", cls: "lbl-city", min: 3, max: 99 },
+    { key: "areas", cls: "lbl-area", min: 5, max: 99 },
   ];
   const labelLayers = LABEL_TIERS.map(() => L.layerGroup());
   let showLabels = localStorage.getItem("map.labels") !== "off";

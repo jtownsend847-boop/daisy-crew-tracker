@@ -18,7 +18,9 @@ export async function onRequestGet({ request, params, waitUntil }) {
   const cx = MIN_X + (x + 0.5) * span;
   const cy = MAX_Y - (y + 0.5) * span;
   const scale = 256 / span;                  // pixels per metre (max 1.0 at zoom 7)
-  const upstream = `https://api.gtadb.org/staticmap?gta=6&x=${cx.toFixed(2)}&y=${cy.toFixed(2)}&w=256&h=256&scale=${scale}`;
+  const upstream = `https://api.gtadb.org/staticmap?gta=6&x=${cx.toFixed(2)}&y=${cy.toFixed(2)}&w=272&h=272&scale=${scale}`;
+  // 272px = 8 spare pixels on every side: gtadb draws a lighter edge (a few px wide when
+  // zoomed out), and the page shows only the middle 256px (object-fit: none): no seams.
 
   const res = await fetch(upstream, { headers: { 'User-Agent': 'daisy-crew-tracker (fan crew map; tiles cached)' } });
   // Outside the area gtadb has mapped it answers 400 "out of bounds": that's open sea, so we

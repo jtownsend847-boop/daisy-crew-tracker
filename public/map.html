@@ -92,8 +92,8 @@ details.group summary input { accent-color: var(--pink); }
 .leaflet-bar a { background: var(--surface-2); color: var(--fg); border-color: var(--line); }
 .leaflet-bar a:hover { background: var(--line); color: var(--fg); }
 .adding .leaflet-container { cursor: crosshair; }
-/* Hide the hairline gaps Leaflet leaves between tiles at in-between zoom levels. */
-.leaflet-tile-container img.leaflet-tile { width: 256.5px !important; height: 256.5px !important; }
+/* Tiles arrive 272px wide; show the middle 256px so gtadb's 1px border never shows as a seam. */
+.leaflet-tile-container img.leaflet-tile { object-fit: none; object-position: 50% 50%; }
 /* Place names: centred on their point, with a dark halo so they read on any part of the map. */
 .place-label { width: 0 !important; height: 0 !important; background: none; border: 0; }
 .place-label span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none;
@@ -119,7 +119,7 @@ details.group summary input { accent-color: var(--pink); }
 .gate h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; }
 .gate p { margin: 0; color: var(--muted); }
 .pill.discord { background: var(--discord); color: #fff; font-size: 1rem; padding: 12px 18px; }
-.mapwrap { position: relative; min-height: 0; }
+.mapwrap { position: relative; min-height: 0; overflow: hidden; }
 
 @media (max-width: 760px) {
   .layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
